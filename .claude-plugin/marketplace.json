@@ -1,0 +1,14 @@
+{
+  "name": "jadrians",
+  "owner": {
+    "name": "jadrians",
+    "url": "https://github.com/jadrians"
+  },
+  "plugins": [
+    {
+      "name": "reelkit",
+      "source": "./",
+      "description": "Reels verticales desde programas largos con reelkit (skill reels-programa-youtube)."
+    }
+  ]
+}

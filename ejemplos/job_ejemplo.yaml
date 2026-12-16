@@ -1,0 +1,57 @@
+# job.yaml de ejemplo: va en la carpeta del programa, junto al video.
+# Rutas relativas a esta carpeta. Los comentarios explican cada bloque.
+source: "programa.mov"                 # video horizontal original
+transcript: "transcripcion/cues.json"  # lo escribe transcribe.py
+output_dir: "salida_reelkit"
+speaker: largest                       # a quién encuadrar en tomas de cámara: largest | left | right
+snap: true                             # ajusta inicio/fin a frases completas
+
+style:
+  vfx: "eq=contrast=1.06:saturation=1.12:gamma=0.98,unsharp=5:5:0.5:5:5:0"
+  fit_center_y: 1140
+  thumb_face_bottom: 0.83              # fracción del alto donde empieza la cintilla del canal
+
+# Censura: texto con 4/0 (N4RC0) y silencio en el arranque de la palabra ("arco").
+censor:
+  words: ['narco\w*', 'c[aá]rtel(?:es)?', 'coca[ií]na', 'hero[ií]na', 'fentanil(?:o)?',
+          'metanfetaminas?', 'sobredosis', 'muertes?', 'matar(?:on)?', 'armas?', 'terroristas?']
+  words_json: "transcripcion/palabras.json"   # lo escribe transcribe.py
+  cut: [-0.03, 0.10]                   # ventana de silencio para palabras que empiezan con consonante
+  cut_vowel: [-0.03, 0.16]             # ... con vocal o h
+  audio: true
+
+# Correcciones de nombres en subtítulos (regex → texto).
+fixes:
+  "Córdoba": "Córdova"
+  "Goldenberg|Waldenberg": "Woldenberg"
+
+youtube:
+  # via: servidor                     # subir con secrets/servidor.json (servidor de publicación) en vez de token.json
+  channel_template: "plantillas/descripcion.txt"   # tu plantilla de canal (ver ejemplos/)
+  credit: "Fragmento de <programa> (<fecha>), comentario de <ponente>."
+  # related: "ID_O_URL"               # video largo del día (p. ej. el resumen); también por reel con related:
+  # related_label: "Video completo"   # texto antes del enlace
+  hashtags: "#Tema #Programa"
+  privacy: private
+  category: 25                         # Noticias y política
+  schedule: {start: auto, every_hours: 2, window: [8, 22], tz: "America/Mexico_City"}
+
+reels:
+  - id: 1
+    file: "Reel 1 - Titulo corto"
+    start: 292.4                       # segundos en el video original
+    end: 380.3
+    hook: {start: 317.3, end: 327.0}   # gancho de 4–12 s que se antepone al reel
+    # Pantalla compartida (cara pequeña en PIP): encuadre manual de la diapositiva.
+    shots: [{from: 0, to: 89, cw: 1200, ch: 600, x0: 40, y0: 0, out_h: 540, top: 860}]
+    # Cámara a cuadro con cintilla abajo: recorte fijo arriba de la cintilla, p. ej.
+    # shots: [{from: 0, to: 90, cw: 640, ch: 520, x0: 340, y0: 80, out_h: 878, top: 640}]
+    title: "LÍNEA 1 (≤22)\nLÍNEA 2\nLÍNEA 3"
+    headline: "CIFRA CLAVE\nEN DOS LÍNEAS"
+    cta: "¿Pregunta abierta que pida una postura?"
+    yt_title: "Título para YouTube #Shorts"
+    yt_summary: "Una o dos frases con la cifra y la fuente."
+    charts:
+      - {at: 6.7, dur: 12, title: "FUENTE · AÑO", text: ["Línea 1", "Línea 2"]}
+      - {at: 48.5, dur: 13, title: "COMPARACIÓN", rows: [["A", "35%", 1.0], ["B", "18%", 0.514]]}
+    thumb: {face_t: 1842.5, slide_t: 300, slide_crop: [660, 600, 330, 0]}

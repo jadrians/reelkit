@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+secrets/
+*.bak_*
+*.mp4
+*.mov
+uploads*.json
+salida_reelkit/
+.DS_Store
+plantillas/microfono.txt
+skill/
+en_vivo.local
+en_vivo.launchd.log
+micronoticias.launchd.log
+micronoticias.local
