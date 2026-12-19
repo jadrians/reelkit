@@ -13,3 +13,8 @@ en_vivo.local
 en_vivo.launchd.log
 micronoticias.launchd.log
 micronoticias.local
+.superpowers/
+voces/
+.venv-voz/
+para_editar/
+modelos/

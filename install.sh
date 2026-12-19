@@ -2,9 +2,16 @@
 # reelkit — instalador para macOS (Apple Silicon o Intel).
 # Uso:  bash install.sh            (instala todo y descarga el modelo large-v3-turbo)
 #       bash install.sh --small    (modelo small: más rápido, menos preciso)
+#       bash install.sh --sin-voz  (sin Chatterbox: el perfil verificación sin clon de voz)
 set -e
 cd "$(dirname "$0")"
-MODEL="large-v3-turbo"; [ "$1" = "--small" ] && MODEL="small"
+MODEL="large-v3-turbo"; VOZ=1
+for arg in "$@"; do
+  case "$arg" in
+    --small) MODEL="small" ;;
+    --sin-voz) VOZ=0 ;;
+  esac
+done
 
 echo "== reelkit: instalación =="
 if ! command -v brew >/dev/null; then
@@ -30,7 +37,19 @@ pip install -q -r requirements.txt
 echo "Descargando el modelo de whisper ($MODEL), solo la primera vez..."
 python3 -c "from faster_whisper import WhisperModel; WhisperModel('$MODEL', device='cpu', compute_type='int8')"
 
-mkdir -p secrets
+# Voz (perfil verificación): Chatterbox en un entorno aparte con Python 3.11, porque torch
+# fija versiones que chocarían con faster-whisper/numpy en .venv.
+if [ "$VOZ" = "1" ]; then
+  PY311=$(command -v python3.11 || true)
+  if [ -z "$PY311" ]; then brew install python@3.11; PY311="$(brew --prefix)/bin/python3.11"; fi
+  [ -d .venv-voz ] || "$PY311" -m venv .venv-voz
+  .venv-voz/bin/python -m pip install -q --upgrade pip
+  .venv-voz/bin/python -m pip install -q -r requirements-voz.txt
+  echo "Descargando el modelo de voz (Chatterbox Multilingual), solo la primera vez..."
+  .venv-voz/bin/python -W ignore -c "import voz_chatterbox as v; v.ckpt_es_mx()"   # español de México/Latam (~3 GB)
+fi
+
+mkdir -p secrets voces
 python3 doctor.py
 echo
 echo "Listo. Siguiente paso (una sola vez): conectar tu canal de YouTube, ver README.md → 'YouTube'."

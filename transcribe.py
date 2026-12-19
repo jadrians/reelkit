@@ -2,7 +2,7 @@
 """reelkit/transcribe.py — transcribe un programa completo con faster-whisper (sin Velorn).
 
 Uso:
-    python3 transcribe.py <video> <carpeta_salida> [--model large-v3-turbo] [--vocab "Córdova, Taddei"]
+    python3 transcribe.py <video> <carpeta_salida> [--model large-v3-turbo] [--vocab "Córdova, Taddei"] [--plantilla mananera] [--lang es|en|auto]
 
 Escribe en <carpeta_salida>:
     cues.json     frases cortas {start, end, text, words} → render.py (subtítulos y cortes)
@@ -59,8 +59,14 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--model", default="large-v3-turbo")
     ap.add_argument("--vocab", default="", help="nombres propios separados por coma")
-    ap.add_argument("--lang", default="es")
+    ap.add_argument("--plantilla", help="plantilla de fuente (plantillas/fuentes/): agrega su vocabulario")
+    ap.add_argument("--lang", help='idioma (es, en, pt…) o "auto"; por defecto el de la plantilla, o es')
     a = ap.parse_args()
+    from plantilla import idioma
+    if a.plantilla:
+        from plantilla import vocab
+        a.vocab = ", ".join(x for x in (vocab(a.plantilla), a.vocab) if x)
+    a.lang = idioma(a.plantilla, a.lang)
 
     model = WhisperModel(a.model, device="cpu", compute_type="int8")
     t0 = time.time()
@@ -84,7 +90,10 @@ def main():
         json.dump(words, f, ensure_ascii=False)
     with open(os.path.join(a.out, "cues.txt"), "w", encoding="utf-8") as f:
         f.write(compact_txt(cues))
-    print(f"\n{len(words)} palabras, {len(cues)} frases → {a.out}")
+    with open(os.path.join(a.out, "idioma.json"), "w", encoding="utf-8") as f:
+        json.dump({"idioma": info.language, "probabilidad": round(info.language_probability, 3),
+                   "detectado": a.lang is None}, f)
+    print(f"\n{len(words)} palabras, {len(cues)} frases, idioma {info.language} → {a.out}")
 
 
 if __name__ == "__main__":

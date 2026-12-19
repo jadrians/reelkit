@@ -23,6 +23,7 @@ description: Convierte un programa largo (radio, TV, mañanera o transmisión en
 5. Señala cifras dudosas (verifícalas en la web; atribuye las oficiales a su fuente), errores del ponente, nombres mal transcritos y acusaciones contra personas. Las acusaciones van solo en subtítulos y atribuidas, nunca en fichas ni headlines. Espera el visto bueno.
 
 ## 2. job.yaml y render
+- **Plantilla de fuente:** si el programa es de un tipo con plantilla en `plantillas/fuentes/` (p. ej. `mananera`), empieza el job con `plantilla: <nombre>` y escribe solo lo del día (reels, `youtube.credit`, `youtube.related`, hashtags); la plantilla pone encuadre, estilo, censura, correcciones y la configuración de subida. Lee sus bloques `editorial` y `derivados` antes de proponer reels. `python3 ~/reelkit/plantilla.py job.yaml` muestra el job resuelto. Al transcribir, usa `--plantilla <nombre>` para su vocabulario. Ejemplo: `ejemplos/job_mananera.yaml`.
 - Parte del job anterior del usuario o de `ejemplos/job_ejemplo.yaml`. El `at` de las fichas son los segundos relativos al inicio del reel (sin gancho), en el momento en que se dice la cifra; `dur` de 9 a 14.
 - **Pantalla compartida:** shot manual de la diapositiva, p. ej. en 1280x720 `{cw: 1200, ch: 600, x0: 40, y0: 0, out_h: 540, top: 860}`. Diapositiva completa: `{fit: true}`.
 - **Cámara con cintilla del canal abajo:** recorte fijo arriba de la cintilla, p. ej. `{cw: 640, ch: 520, x0: 340, y0: 80, out_h: 878, top: 640}`. Sin cintilla, automático (`speaker: largest`).

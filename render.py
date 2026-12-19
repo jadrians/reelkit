@@ -20,6 +20,7 @@ except Exception:
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "pillow",
                     "opencv-python-headless<5", "pyyaml", "numpy"], check=True)
     import yaml
+from plantilla import cargar_job  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONTS = os.path.join(HERE, "fonts")
@@ -347,7 +348,9 @@ def ass_time(t):
     return f"{h}:{m:02d}:{s:05.2f}"
 
 
-def build_ass(path, cues, start, end, fixes, style, rx=None):
+def build_ass(path, cues, start, end, fixes, style, rx=None, marcar=None):
+    """marcar: palabras (texto literal) que van siempre en title_color (p. ej. la cifra imprecisa)."""
+    mrx = re.compile("|".join(re.escape(m) for m in marcar), re.I) if marcar else None
     size = style["sub_size"]; margin_v = H - style["sub_center_y"] - size // 2
     hdr = f"""[Script Info]
 ScriptType: v4.00+
@@ -363,6 +366,7 @@ Style: Sub,Inter ExtraBold,{size},&H00FFFFFF,&H00FFFFFF,&H40101010,&H40101010,-1
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
     hi = ass_color(style["accent"])
+    rojo = ass_color(style["title_color"])
     lines = []
     for c in cues:
         if c["end"] <= start or c["start"] >= end:
@@ -384,8 +388,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 a, b = max(ws, cs), min(we, ce)
                 if b - a < 0.04:
                     continue
-                txt = " ".join(("{\\c" + hi + "}" + w_ + "{\\c&H00FFFFFF&}") if j == k else w_
-                               for j, w_ in enumerate(grp))
+                def pinta(j, w_):
+                    if mrx and mrx.search(w_):
+                        return "{\\c" + rojo + "}" + w_ + "{\\c&H00FFFFFF&}"
+                    return ("{\\c" + hi + "}" + w_ + "{\\c&H00FFFFFF&}") if j == k else w_
+                txt = " ".join(pinta(j, w_) for j, w_ in enumerate(grp))
                 lines.append(f"Dialogue: 0,{ass_time(a - start)},{ass_time(b - start)},Sub,,0,0,0,,{txt}")
     with open(path, "w", encoding="utf-8") as f:
         f.write(hdr + "\n".join(lines) + "\n")
@@ -441,6 +448,17 @@ def render_with_hook(job, reel, base_dir, style):
 
 
 # ----------------------------------------------------------------- render
+def recortar_capa(png, k, W, H):
+    """Recorta la capa a su área visible (overlays pequeños = render mucho más rápido) en un archivo
+    aparte, para que la misma imagen pueda usarse en varias capas. → (ruta, caja)"""
+    from PIL import Image
+    im = Image.open(png); bx = im.getbbox() or (0, 0, 2, 2)
+    bx = (bx[0] // 2 * 2, bx[1] // 2 * 2, min(W, (bx[2] + 1) // 2 * 2), min(H, (bx[3] + 1) // 2 * 2))
+    out = f"{os.path.splitext(png)[0]}_capa{k}.png"
+    im.crop(bx).save(out)
+    return out, bx
+
+
 def render_reel(job, reel, base_dir, style, shots_only=False, out_override=None):
     if reel.get("hook") and not shots_only:
         return render_with_hook(job, reel, base_dir, style)
@@ -492,11 +510,15 @@ def render_reel(job, reel, base_dir, style, shots_only=False, out_override=None)
         cd = float(style.get("cta_dur", 4.5))
         charts.append({"at": max(0, dur - cd), "dur": cd + 1, "title": style.get("cta_title", "¿TÚ QUÉ OPINAS?"),
                        "text": textwrap.wrap(cta, 30) + [style.get("cta_footer", "Déjalo en los comentarios")]})
+    overlays += [tuple(o) for o in reel.get("overlays_extra", [])]  # p. ej. la marca del perfil verificación
+    if style.get("solo_imagen"):  # versión limpia (para editar a mano): sin textos ni subtítulos
+        overlays, charts = [], []
     for ci, ch in enumerate(charts):
         for png, delay in chart_pngs(os.path.join(tmp, f"chart{ci}"), ch, style):
             overlays.append((png, ch["at"] + delay, ch["dur"] - delay))
     ass = os.path.join(tmp, "subs.ass")
-    build_ass(ass, cues, start, end, {**job.get("fixes", {}), **reel.get("fixes", {})}, style, rx)
+    build_ass(ass, cues, start, end, {**job.get("fixes", {}), **reel.get("fixes", {})}, style, rx,
+              marcar=reel.get("marcar"))
     mutes = censor_mutes(job, base_dir, rx, start, end)
     if mutes:
         print(f"[reel {rid}] {len(mutes)} corte(s) de audio: " + ", ".join(f"{m[2]}@{m[0]:.1f}" for m in mutes))
@@ -522,10 +544,7 @@ def render_reel(job, reel, base_dir, style, shots_only=False, out_override=None)
     inputs = ["-ss", f"{start}", "-t", f"{dur}", "-i", src]
     from PIL import Image
     for k, (png, t0, d) in enumerate(overlays):
-        # recortar la capa a su área visible: overlays pequeños = render mucho más rápido
-        im = Image.open(png); bx = im.getbbox() or (0, 0, 2, 2)
-        bx = (bx[0] // 2 * 2, bx[1] // 2 * 2, min(W, (bx[2] + 1) // 2 * 2), min(H, (bx[3] + 1) // 2 * 2))
-        im.crop(bx).save(png)
+        png, bx = recortar_capa(png, k, W, H)
         t1 = min(dur, t0 + d)
         inputs += ["-loop", "1", "-framerate", str(fps), "-t", f"{t1 - t0:.3f}", "-i", png]
         idx = k + 1
@@ -537,7 +556,10 @@ def render_reel(job, reel, base_dir, style, shots_only=False, out_override=None)
                      f"enable='between(t,{t0:.3f},{t1:.3f})'[v{k + 1}]")
         last = f"v{k + 1}"
     assp = ass.replace("\\", "/").replace(":", "\\:")
-    parts.append(f"[{last}]subtitles='{assp}':fontsdir='{FONTS}'[vout]")
+    if style.get("solo_imagen"):
+        parts.append(f"[{last}]null[vout]")
+    else:
+        parts.append(f"[{last}]subtitles='{assp}':fontsdir='{FONTS}'[vout]")
     mute = ("volume=volume=0:enable='" + "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b, _ in mutes) + "',") if mutes else ""
     parts.append(f"[0:a]{mute}" + (f"{style['afx']}," if style.get('afx') else "") + f"loudnorm=I={style['loudness']}:TP=-1.5:LRA=11,aresample=48000[aout]")
 
@@ -559,16 +581,36 @@ def render_reel(job, reel, base_dir, style, shots_only=False, out_override=None)
     return out
 
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("job")
     ap.add_argument("--only", nargs="*", type=str)
     ap.add_argument("--shots", action="store_true", help="solo detectar tomas")
-    a = ap.parse_args()
-    with open(a.job, encoding="utf-8") as f:
-        job = yaml.safe_load(f)
+    ap.add_argument("--voz", help="perfil verificación: toma.wav (tu grabación) o 'clon' (clon como definitivo)")
+    a = ap.parse_args(argv)
+    job = cargar_job(a.job)
     base = os.path.dirname(os.path.abspath(a.job))
     style = {**DEFAULT_STYLE, **job.get("style", {})}
+    if job.get("perfil") == "verificacion":
+        from verificacion import validar
+        from render_verif import render_verificacion
+        errores = validar(job)
+        if errores:
+            raise SystemExit("job inválido:\n  " + "\n  ".join(errores))
+        reels = [r for r in job["reels"] if not a.only or str(r["id"]) in a.only]
+        if a.voz and a.voz != "clon" and len(reels) != 1:
+            raise SystemExit("--voz con una toma necesita un solo reel: usa --only <id>")
+        if a.voz and a.voz != "clon" and not os.path.exists(a.voz):
+            raise SystemExit(f"--voz: no existe {a.voz}")
+        from voz import ErrorVoz
+        try:
+            for reel in reels:
+                render_verificacion(job, reel, base, {**style, **reel.get("style", {})}, voz=a.voz)
+        except (ErrorVoz, ImportError) as e:
+            raise SystemExit(f"voz: {e}")
+        return
+    if a.voz:
+        raise SystemExit("--voz solo aplica a jobs con perfil: verificacion")
     for reel in job["reels"]:
         if a.only and str(reel["id"]) not in a.only:
             continue

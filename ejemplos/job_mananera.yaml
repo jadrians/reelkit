@@ -1,0 +1,23 @@
+# job.yaml de una mañanera usando la plantilla de fuente `mananera`
+# (plantillas/fuentes/mananera.yaml). La plantilla pone encuadre, estilo, censura,
+# correcciones y la configuración de YouTube; aquí va solo lo del día.
+# Para ver el job ya resuelto:  python3 ~/reelkit/plantilla.py job.yaml
+plantilla: mananera
+source: "programa.mp4"
+transcript: "transcripcion/cues.json"
+output_dir: "salida_reelkit"
+
+youtube:
+  credit: "Fragmento de la Mañanera del Pueblo (19 de diciembre de 2026)."
+  related: "ID_DEL_RESUMEN_DEL_DIA"
+  hashtags: "#Mañanera #ClaudiaSheinbaum"
+
+reels:
+  - id: 1
+    file: "Reel 1 - Titulo corto"
+    start: 292.4
+    end: 380.3
+    title: "LÍNEA 1 (≤22)\nLÍNEA 2\nLÍNEA 3"
+    cta: "¿Pregunta abierta que pida una postura?"
+    yt_title: "Título para YouTube #Shorts"
+    yt_summary: "Una o dos frases con la cifra y la fuente."

@@ -10,7 +10,7 @@ Todo corre local con Python + ffmpeg + faster-whisper. No necesita editor de vid
 2. **Instalar** (macOS, Apple Silicon o Intel):
    ```bash
    git clone https://github.com/jadrians/reelkit.git ~/reelkit
-   bash ~/reelkit/install.sh          # o --small para un modelo más ligero
+   bash ~/reelkit/install.sh          # o --small (whisper ligero) / --sin-voz (sin clon de voz)
    ```
    Revisa Homebrew, ffmpeg con libass, crea `.venv`, instala dependencias, descarga el modelo de whisper y corre `doctor.py`.
 3. **Claude:** instala el skill para que Claude haga el flujo por ti.
@@ -49,6 +49,27 @@ Crea una carpeta por programa con el video adentro y trabaja desde ahí (`source
 | 7. Subir | `python3 ~/reelkit/upload.py upload job.yaml --servidor` (o `--token ~/reelkit/secrets/token.json`) | privados con fecha de publicación |
 
 Con el skill instalado, basta con pedirle a Claude: *"Haz reels verticales de ~/Movies/programa_0212/programa.mp4"*. Propone los reels, espera tu visto bueno, renderiza, verifica y deja el comando de subida.
+
+### Plantillas de fuente
+
+Para programas que se repiten (la mañanera, una conferencia semanal), una plantilla en `plantillas/fuentes/<nombre>.yaml` guarda el contexto fijo: vocabulario para la transcripción, encuadre, estilo, censura, correcciones de nombres, configuración de YouTube, y como referencia los derechos de la fuente, las reglas editoriales y las piezas que salen. El `job.yaml` del día solo nombra la plantilla y agrega lo propio:
+
+```yaml
+plantilla: mananera
+source: programa.mp4
+transcript: transcripcion/cues.json
+youtube: {credit: "Fragmento de la Mañanera del Pueblo (19/12/2026).", related: "<ID del resumen>"}
+reels: [...]
+```
+
+- **Fusión:** lo que diga el job gana. Los diccionarios se combinan; las listas se reemplazan completas (una lista `censor.words` en el job sustituye a la de la plantilla). Para quitar un valor heredado, ponlo en `null`.
+- **Herencia:** `hereda: en_vivo_gobierno` parte de otra plantilla. `mananera` extiende `en_vivo_gobierno`.
+- **Idioma:** `transcripcion.idioma` en la plantilla (`es` por defecto, `en`, `pt`… o `auto`). `--lang` lo cambia para un programa. Con un idioma fijo whisper transcribe mejor; `auto` decide con los primeros 30 s de cada archivo (en vivo, de cada segmento de un minuto), así que no sirve para alternar idiomas dentro del mismo tramo. `transcribe.py` deja el idioma detectado en `transcripcion/idioma.json`. La lista de censura y las correcciones son por idioma: una plantilla en inglés debe traer las suyas.
+- **Vocabulario:** `transcribe.py … --plantilla mananera` y `en_vivo.py --plantilla mananera` (por defecto en `en_vivo.command`; cámbialo con `PLANTILLA=` en `en_vivo.local`). `--vocab` agrega nombres extra.
+- **Trazabilidad:** el job resuelto lleva `_plantilla: {nombre, version, linaje}`. Sube `version` cuando cambies una plantilla.
+- **Revisar:** `python3 ~/reelkit/plantilla.py` lista las plantillas, `plantilla.py mananera` muestra una y `plantilla.py job.yaml` el job ya resuelto.
+
+Ejemplo completo: `ejemplos/job_mananera.yaml`.
 
 ### Desde un video de YouTube (prompt para Claude)
 
@@ -89,6 +110,22 @@ Haz reels verticales con reelkit a partir de este video de YouTube:
 - **Derechos:** baja solo videos propios, de dominio público (p. ej. conferencias de gobierno) o con permiso. Bajar videos ajenos va contra los términos de YouTube y los recortes pueden recibir reclamos de Content ID.
 - Las dos pausas ("espera mi visto bueno" y "cuando te diga sube") evitan publicar sin revisar. Para correrlo de principio a fin, quítalas y deja la privacidad en `private`.
 - Si es una mañanera con video resumen del mismo día, agrega: "el video completo es <URL del resumen>".
+
+### Reels de verificación (refutar datos imprecisos)
+
+Perfil `perfil: verificacion` (skill `reels-verificacion`): cita al personaje, marca el dato impreciso con un sello «✗ DATO IMPRECISO», responde con **tu voz** y fichas DICHO → REAL con su fuente, y termina con veredicto y pregunta.
+
+| Paso | Comando | Resultado |
+|---|---|---|
+| Muestra de voz (una vez) | `python3 ~/reelkit/voz.py referencia mi_voz.wav --nombre yo` | `voces/yo.wav` (10–30 s) |
+| Análisis y guion | Claude: `analisis.md` (fuentes) y `guion.md` (ver `ejemplos/guion_verificacion.md`) | tú apruebas |
+| Voz clonada | `python3 ~/reelkit/voz.py job.yaml` | `voz/<id>/respuesta.wav` |
+| Vista previa | `python3 ~/reelkit/render.py job.yaml` | `salida_reelkit/_previa/<file>.mp4` (no se sube) |
+| Tu grabación | `python3 ~/reelkit/render.py job.yaml --only 1 --voz toma.wav` | corte + `para_editar/<file>/` |
+| Velorn | `python3 ~/reelkit/velorn.py "para_editar/<file>"` (Velorn abierto) | proyecto con pistas V1, V2, A1, A2 |
+| Subida | `upload.py upload job.yaml --servidor` (sube `final:` si lo pones) | con fuentes y declaración de voz sintética si aplica |
+
+Job de ejemplo: `ejemplos/job_verificacion.yaml`. La voz usa Chatterbox (local, gratis) con el modelo de español de México/Latam en `.venv-voz`; `bash install.sh --sin-voz` lo salta (la respuesta queda como hueco para grabar).
 
 ### Transcripción en vivo (con splitstream)
 

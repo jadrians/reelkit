@@ -16,6 +16,7 @@ import sys
 import time
 
 import yaml
+from plantilla import cargar_job
 from faster_whisper import WhisperModel
 
 
@@ -25,8 +26,7 @@ def main():
     ap.add_argument("--model", default="small")
     ap.add_argument("--out", default="transcripcion/palabras.json")
     a = ap.parse_args()
-    with open(a.job, encoding="utf-8") as f:
-        job = yaml.safe_load(f)
+    job = cargar_job(a.job)
     base = os.path.dirname(os.path.abspath(a.job))
     src = os.path.join(base, job["source"])
 

@@ -1,0 +1,60 @@
+# job.yaml de ejemplo · perfil VERIFICACIÓN (refutar datos imprecisos con fuentes).
+# Va en la carpeta del proyecto, junto al video. Rutas relativas a esta carpeta.
+perfil: verificacion
+source: "programa.mp4"                 # video donde el personaje dice el dato
+transcript: "transcripcion/cues.json"  # lo escribe transcribe.py
+output_dir: "salida_reelkit"
+speaker: largest
+snap: true                             # ajusta las citas a frases completas (no cortar a media idea)
+guion: "guion.md"                      # respuesta con intenciones (ver ejemplos/guion_verificacion.md)
+
+voz:
+  motor: chatterbox                    # chatterbox (local) | prueba (tonos, sin voz)
+  modelo: es-mx                        # es-mx (México/Latam, por defecto) | es-mx-v3 | multilingue
+  referencia: "voces/tu_nombre.wav"    # voz.py referencia <audio> --nombre tu_nombre
+
+censor:
+  words: ['narco\w*', 'c[aá]rtel(?:es)?']
+  words_json: "transcripcion/palabras.json"
+
+fixes:
+  "Inegi": "INEGI"
+
+youtube:
+  via: servidor
+  channel_template: "plantillas/descripcion.txt"
+  credit: "Fragmento de <programa> (<fecha>), declaración de <personaje>."
+  hashtags: "#Verificación #Datos"
+  privacy: private
+  category: 25
+  schedule: {start: auto, every_hours: 2, window: [8, 22], tz: "America/Mexico_City"}
+
+reels:
+  - id: 1
+    file: "Verif 1 - Desempleo"
+    title: "¿40% DE\nDESEMPLEO?\nLOS DATOS"
+    # sin gancho: el formato abre directo con la primera cita
+    bloques:
+      - citas:
+          # marca_at: segundo (del video original) en que dice el dato; la cita con marca_at lleva el sello «✗ DATO FALSO» toda la cita (marca_texto lo cambia)
+          # palabras: van en rojo en los subtítulos
+          - {start: 805.0, end: 829.0, marca_at: 814.2, palabras: ["40%", "cuarenta"]}
+        respuesta: {dur: 14}           # solo se usa si no hay voz (hueco en silencio)
+        fichas:
+          # frase: número de frase del bloque en guion.md en la que aparece la ficha
+          - {frase: 1, dur: 9, dicho: "40%", real: "2.6%", fuente: "INEGI · ENOE 3T 2026"}
+      - citas:
+          # Contradicción: otra fuente/fecha con su propio source y transcript
+          - {start: 120.0, end: 131.5, source: "marzo.mp4", transcript: "transcripcion_marzo/cues.json",
+             marca_at: 126.0, palabras: ["3%"]}
+        fichas:
+          - {frase: 2, dur: 8, title: "EN MARZO DIJO", text: ["«El desempleo está en 3%»", "Entrevista, 14/03/2026"]}
+    cierre:
+      veredicto: "Falso: la tasa oficial es 2.6%, y en marzo él mismo dijo 3%."
+      cta: "¿Te habían dado otra cifra?"
+    fuentes:                           # obligatorias: van en la descripción y en fuentes.md
+      - {nombre: "INEGI, Encuesta Nacional de Ocupación y Empleo", url: "https://www.inegi.org.mx/programas/enoe/15ymas/", fecha: "3T 2026"}
+    yt_title: "¿40% de desempleo? Esto dicen los datos #Shorts"
+    yt_summary: "La tasa oficial de desocupación es 2.6% (INEGI, ENOE 3T 2026)."
+    # final: "export/Verif 1 - Desempleo.mp4"   # lo que exportes de Velorn; si falta, se sube el render
+    # synthetic: true                           # forzar la declaración de voz sintética

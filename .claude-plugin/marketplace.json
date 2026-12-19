@@ -8,7 +8,7 @@
     {
       "name": "reelkit",
       "source": "./",
-      "description": "Reels verticales desde programas largos con reelkit (skill reels-programa-youtube)."
+      "description": "Reels verticales desde programas largos y reels de verificación con reelkit (skills reels-programa-youtube y reels-verificacion)."
     }
   ]
 }

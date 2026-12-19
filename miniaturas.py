@@ -26,6 +26,7 @@ import ffbin  # noqa: F401  (usa ffmpeg-full si el ffmpeg del PATH no trae libas
 import cv2
 import numpy as np
 import yaml
+from plantilla import cargar_job
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -128,8 +129,7 @@ def main():
     ap.add_argument("job")
     ap.add_argument("--only", nargs="*", type=str)
     a = ap.parse_args()
-    with open(a.job, encoding="utf-8") as f:
-        job = yaml.safe_load(f)
+    job = cargar_job(a.job)
     base = os.path.dirname(os.path.abspath(a.job))
     for r in job["reels"]:
         if not a.only or str(r["id"]) in a.only:

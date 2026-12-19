@@ -1,0 +1,35 @@
+# Mañanera del Pueblo → reels para Micrófono (@microfonomx).
+# En el job.yaml del día basta con:
+#   plantilla: mananera
+#   source: programa.mp4
+#   transcript: transcripcion/cues.json
+#   youtube: {credit: "...", related: "<ID del resumen del día>"}
+#   reels: [...]
+nombre: mananera
+version: 1
+hereda: en_vivo_gobierno
+descripcion: Conferencia matutina de la Presidencia (Gobierno de México), reels para Micrófono.
+
+fuente:
+  origen: Gobierno de México
+
+transcripcion:
+  vocab: [Claudia Sheinbaum, Sheinbaum Pardo, Mañanera del Pueblo, Gobierno de México, CEPROPIE,
+          IMSS-Bienestar, CONAGUA, Pemex, CFE, SEP, SHCP, SSPC, Sedena, Semar, Morena, INE,
+          Suprema Corte]
+
+# Reglas editoriales del canal: no las aplica el código; las lee quien arma el job (Claude).
+editorial:
+  siempre_incluir: [acusaciones de la presidenta]
+  imagen_presidenta: respetar (miniaturas sin caricatura ni gesto desfavorable)
+
+# Piezas que salen de cada mañanera (informativo, para el flujo editorial).
+derivados:
+  - {tipo: reel, cantidad: 8-15, formato: "9:16", encuadre: hablante}
+  - {tipo: resumen, duracion: 30-60m}
+
+job:
+  fixes:
+    "Shein ?baum|Sheinbaun|Shainbaum": "Sheinbaum"
+  youtube:
+    channel_template: "plantillas/microfono.txt"   # local, no se sube al repo

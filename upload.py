@@ -23,6 +23,7 @@ Guarda uploads.json junto al job para no subir dos veces el mismo reel.
 import argparse, json, os, sys
 
 import yaml
+from plantilla import cargar_job
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # servidor.py
 
@@ -64,7 +65,7 @@ def youtube(token):
 
 def description(job, reel, base):
     yt = job.get("youtube", {})
-    q = reel.get("cta", job.get("cta"))
+    q = reel["cta"] if "cta" in reel else ((reel.get("cierre") or {}).get("cta") or job.get("cta"))
     parts = [q, reel.get("yt_summary", ""), yt.get("credit", "")]
     # Enlace al video largo (resumen del día, análisis completo): por reel o para todo el job.
     # Acepta URL o ID de YouTube. La API no permite fijar el campo "Video relacionado" de los
@@ -74,6 +75,10 @@ def description(job, reel, base):
         rel = str(rel).strip()
         url = rel if rel.startswith("http") else f"https://youtu.be/{rel}"
         parts.append(f"▶ {yt.get('related_label', 'Video completo')}: {url}")
+    fuentes = reel.get("fuentes") or []
+    if fuentes:  # perfil verificación: cada refutación con su fuente
+        parts.append("Fuentes:\n" + "\n".join(
+            f"• {f.get('nombre', '')} ({f.get('fecha', 's/f')}): {f.get('url', '')}" for f in fuentes))
     tpl = yt.get("channel_template")
     if tpl:
         cands = [os.path.join(base, tpl), os.path.join(os.path.dirname(os.path.abspath(__file__)), tpl)]
@@ -82,6 +87,32 @@ def description(job, reel, base):
             parts.append(f.read().strip())
     parts.append(reel.get("hashtags", yt.get("hashtags", "")))
     return "\n\n".join(p for p in parts if p)
+
+
+def archivo_a_subir(reel, base, out_dir):
+    """`final:` (p. ej. lo exportado de Velorn) si está; si no, el render. Nunca la vista previa."""
+    if reel.get("final"):
+        return os.path.join(base, reel["final"])
+    return os.path.join(out_dir, (reel.get("file") or f"Reel {reel['id']}") + ".mp4")
+
+
+def es_sintetico(reel, out_dir, preguntar=input):
+    """¿La versión que se sube lleva voz clonada? (containsSyntheticMedia)."""
+    if "synthetic" in reel:
+        return bool(reel["synthetic"])
+    side = os.path.join(out_dir, (reel.get("file") or f"Reel {reel.get('id')}") + ".json")
+    if not os.path.exists(side):
+        return False
+    with open(side, encoding="utf-8") as f:
+        clon = json.load(f).get("voz") == "clon"
+    if clon and reel.get("final"):
+        try:
+            r = preguntar(f"¿La versión final de {reel.get('file')} lleva la voz clonada? [s/n] ")
+        except EOFError:
+            raise SystemExit(f"{reel.get('file')}: no sé si la versión final lleva voz clonada; "
+                             "pon `synthetic: true|false` en el reel")
+        return str(r).strip().lower().startswith(("s", "y"))
+    return clon
 
 
 def thumb_path(reel, base):
@@ -121,8 +152,7 @@ def cmd_servidor(a):
 
 
 def cmd_thumbs(a):
-    with open(a.job, encoding="utf-8") as f:
-        job = yaml.safe_load(f)
+    job = cargar_job(a.job)
     base = os.path.dirname(os.path.abspath(a.job))
     state = json.load(open(os.path.join(base, "uploads.json")))
     srv = servidor_de(a, job)
@@ -183,8 +213,7 @@ def publish_times(job, reels):
 
 def cmd_schedule(a):
     """Programa (o reprograma) la publicación de videos ya subidos."""
-    with open(a.job, encoding="utf-8") as f:
-        job = yaml.safe_load(f)
+    job = cargar_job(a.job)
     base = os.path.dirname(os.path.abspath(a.job))
     if not a.dry_run and servidor_de(a, job):
         raise SystemExit("schedule no está disponible a través del servidor (el permiso youtube.upload no permite "
@@ -206,8 +235,7 @@ def cmd_schedule(a):
 
 
 def cmd_upload(a):
-    with open(a.job, encoding="utf-8") as f:
-        job = yaml.safe_load(f)
+    job = cargar_job(a.job)
     base = os.path.dirname(os.path.abspath(a.job))
     out_dir = os.path.join(base, job.get("output_dir", "salida"))
     state_path = os.path.join(base, "uploads.json")
@@ -230,7 +258,13 @@ def cmd_upload(a):
         if rid in state and not a.force:
             print(f"[{rid}] ya subido: https://youtu.be/{state[rid]}")
             continue
-        path = os.path.join(out_dir, (reel.get("file") or f"Reel {rid}") + ".mp4")
+        path = archivo_a_subir(reel, base, out_dir)
+        if a.dry_run:
+            sintetico = reel.get("synthetic", "se preguntará al subir" if reel.get("final") and
+                                 os.path.exists(os.path.join(out_dir, (reel.get("file") or "") + ".json"))
+                                 else es_sintetico(reel, out_dir))
+        else:
+            sintetico = es_sintetico(reel, out_dir)
         body = {
             "snippet": {"title": reel.get("yt_title", reel.get("file", f"Reel {rid}"))[:100],
                         "description": description(job, reel, base)[:5000],
@@ -238,11 +272,13 @@ def cmd_upload(a):
                         "defaultLanguage": "es", "defaultAudioLanguage": "es"},
             "status": {"privacyStatus": reel.get("privacy", yt_cfg.get("privacy", "private")),
                        "selfDeclaredMadeForKids": False,
-                       "containsSyntheticMedia": False},
+                       "containsSyntheticMedia": sintetico is True},
         }
         if rid in times:
             body["status"].update({"privacyStatus": "private", "publishAt": times[rid]})
         if a.dry_run:
+            if sintetico not in (True, False):
+                body["status"]["containsSyntheticMedia"] = sintetico
             print(f"[{rid}] {path}{' (vía servidor)' if srv else ''}\n{json.dumps(body, ensure_ascii=False, indent=1)}\n")
             continue
         if not os.path.exists(path):
@@ -255,6 +291,7 @@ def cmd_upload(a):
                 "privacy": body["status"]["privacyStatus"],
                 "publish_at": body["status"].get("publishAt"),
                 "ref": ref_de(base, reel),
+                "synthetic": 1 if sintetico is True else None,
             }, video=path, miniatura=thumb_path(reel, base), etiqueta=f"[{rid}]")
             vid = r["youtube"]["id"]
             state[rid] = vid
