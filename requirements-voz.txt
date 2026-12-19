@@ -1,0 +1,5 @@
+# Voz (Chatterbox Multilingual) — va en .venv-voz con Python 3.11, no en .venv
+chatterbox-tts>=0.1.7
+torchaudio
+# resemble-perth (marca de agua de Chatterbox) usa pkg_resources, que setuptools 81+ ya no trae
+setuptools<81

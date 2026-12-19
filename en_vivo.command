@@ -7,7 +7,8 @@ cd "$(dirname "$0")"
 [ -f en_vivo.local ] && source en_vivo.local
 GRABACIONES="${1:-$GRABACIONES}"
 PROYECTOS="${2:-${PROYECTOS:-$HOME/Movies}}"
-VOCAB="${VOCAB:-Claudia Sheinbaum, CEPROPIE}"
+PLANTILLA="${PLANTILLA:-mananera}"   # plantillas/fuentes/<nombre>.yaml: aporta el vocabulario
+VOCAB="${VOCAB:-}"                   # nombres extra, además de los de la plantilla
 if [ -z "$GRABACIONES" ]; then
   echo "Falta la carpeta de grabaciones de splitstream. Corre primero: bash ~/reelkit/instalar_en_vivo.command"; exit 1
 fi
@@ -26,4 +27,4 @@ PROY="$PROYECTOS/mananera_$(date +%d%m%y)"
 mkdir -p "$PROY/transcripcion"
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 source .venv/bin/activate
-python3 en_vivo.py --grabaciones "$GRABACIONES" --proyecto "$PROY" --vocab "$VOCAB" 2>&1 | tee -a "$PROY/transcripcion/log.txt"
+python3 en_vivo.py --grabaciones "$GRABACIONES" --proyecto "$PROY" --plantilla "$PLANTILLA" --vocab "$VOCAB" 2>&1 | tee -a "$PROY/transcripcion/log.txt"

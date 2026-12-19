@@ -193,7 +193,8 @@ def main():
     ap.add_argument("--proyecto", required=True, help="carpeta del programa (se crea)")
     ap.add_argument("--model", default="large-v3-turbo")
     ap.add_argument("--vocab", default="", help="nombres propios separados por coma")
-    ap.add_argument("--lang", default="es")
+    ap.add_argument("--plantilla", help="plantilla de fuente (plantillas/fuentes/): agrega su vocabulario")
+    ap.add_argument("--lang", help='idioma (es, en, pt…) o "auto"; por defecto el de la plantilla, o es')
     ap.add_argument("--hilos", type=int, default=max(2, (os.cpu_count() or 4) // 2),
                     help="núcleos para whisper (por defecto la mitad, para no estorbar a splitstream)")
     ap.add_argument("--espera-min", type=int, default=120, help="cuánto esperar a que empiece la grabación")
@@ -201,6 +202,11 @@ def main():
                     help="segundos sin crecer el último segmento para dar la sesión por terminada")
     ap.add_argument("--sin-unir", action="store_true", help="no armar programa.mp4 al final")
     a = ap.parse_args()
+    from plantilla import idioma
+    if a.plantilla:
+        from plantilla import vocab
+        a.vocab = ", ".join(x for x in (vocab(a.plantilla), a.vocab) if x)
+    a.lang = idioma(a.plantilla, a.lang)
 
     sesion = a.sesion or buscar_sesion(os.path.expanduser(a.grabaciones), a.espera_min)
     dst = os.path.join(a.proyecto, "transcripcion")

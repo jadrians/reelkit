@@ -1,12 +1,22 @@
 {
   "name": "reelkit",
-  "version": "0.3.0",
-  "description": "Convierte programas largos en reels verticales para YouTube Shorts: transcripción local, encuadre al ponente, subtítulos, fichas, censura, miniaturas y subida programada (con proyecto de Google propio o por un servidor de publicación como reels.julioperez.mx).",
+  "version": "0.4.0",
+  "description": "Convierte programas largos en reels verticales para YouTube Shorts (transcripción local, encuadre, subtítulos, fichas, censura, miniaturas y subida programada) y hace reels de verificación que refutan datos imprecisos con fuentes y la voz clonada del usuario.",
   "author": {
     "name": "jadrians",
     "url": "https://github.com/jadrians"
   },
   "homepage": "https://github.com/jadrians/reelkit",
   "repository": "https://github.com/jadrians/reelkit",
-  "keywords": ["video", "reels", "shorts", "youtube", "ffmpeg", "whisper"]
+  "keywords": [
+    "video",
+    "reels",
+    "shorts",
+    "youtube",
+    "ffmpeg",
+    "whisper",
+    "fact-checking",
+    "tts",
+    "velorn"
+  ]
 }

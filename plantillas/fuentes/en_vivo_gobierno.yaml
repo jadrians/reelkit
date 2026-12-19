@@ -1,0 +1,34 @@
+# Base para conferencias y transmisiones oficiales de gobierno (dominio público).
+# Otras plantillas la extienden con `hereda: en_vivo_gobierno`.
+nombre: en_vivo_gobierno
+version: 1
+descripcion: Conferencia o transmisión oficial de gobierno, horizontal, con atril y cintilla.
+
+fuente:
+  tipo: en_vivo          # en_vivo | video | audio | documento
+  derechos: publica      # propia | publica | tercero (tercero → riesgo de contenido reutilizado)
+  sensible: false        # puede indexarse sin esperar triage
+
+transcripcion:
+  idioma: es             # es | en | pt | … | auto (detecta con los primeros 30 s)
+  vocab: []              # nombres propios y siglas; las plantillas hijas lo llenan
+
+job:
+  speaker: largest
+  snap: true
+  style:
+    vfx: "eq=contrast=1.06:saturation=1.12:gamma=0.98,unsharp=5:5:0.5:5:5:0"
+    fit_center_y: 1140
+    thumb_face_bottom: 0.83
+  censor:
+    words: ['narco\w*', 'c[aá]rtel(?:es)?', 'coca[ií]na', 'hero[ií]na', 'fentanil(?:o)?',
+            'metanfetaminas?', 'sobredosis', 'muertes?', 'matar(?:on)?', 'armas?', 'terroristas?']
+    words_json: "transcripcion/palabras.json"
+    cut: [-0.03, 0.10]
+    cut_vowel: [-0.03, 0.16]
+    audio: true
+  youtube:
+    via: servidor
+    privacy: private
+    category: 25                       # Noticias y política
+    schedule: {start: auto, every_hours: 2, window: [8, 22], tz: "America/Mexico_City"}

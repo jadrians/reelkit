@@ -46,6 +46,18 @@ except Exception:
     check("OpenCV", False, 'pip install "opencv-python-headless<5"')
 for f in ("Inter-Black.ttf", "Inter-ExtraBold.ttf", "Inter-Bold.ttf"):
     check(f"fuente {f}", os.path.exists(os.path.join(HERE, "fonts", f)))
+# Voz (perfil verificación): opcional, no hace fallar al doctor.
+pyvoz = os.path.join(HERE, ".venv-voz", "bin", "python")
+if os.path.exists(pyvoz):
+    r = subprocess.run([pyvoz, "-W", "ignore", "-c",
+                        "import chatterbox.mtl_tts, perth, torch; assert perth.PerthImplicitWatermarker; "
+                        "print('mps' if torch.backends.mps.is_available() else 'cpu')"],
+                       capture_output=True, text=True)
+    print(("  ✓ " if r.returncode == 0 else "  ✗ ") + "voz (Chatterbox)"
+          + (f" · dispositivo disponible: {r.stdout.strip()}" if r.returncode == 0
+             else "  →  bash install.sh  (o --sin-voz si no usarás voz)"))
+else:
+    print("  · voz (Chatterbox) no instalada: bash install.sh  (opcional, para reels de verificación)")
 srv = os.path.join(HERE, "secrets", "servidor.json")
 if os.path.exists(srv):
     try:
