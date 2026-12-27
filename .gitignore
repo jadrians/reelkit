@@ -18,3 +18,7 @@ voces/
 .venv-voz/
 para_editar/
 modelos/
+
+# marca de cada equipo (ver plantillas/marca/LEEME.md)
+plantillas/marca/*
+!plantillas/marca/LEEME.md

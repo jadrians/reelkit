@@ -21,6 +21,7 @@ except Exception:
                     "opencv-python-headless<5", "pyyaml", "numpy"], check=True)
     import yaml
 from plantilla import cargar_job  # noqa: E402
+import formatos  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONTS = os.path.join(HERE, "fonts")
@@ -45,6 +46,8 @@ DEFAULT_STYLE = {
     "loudness": -14,
     "vfx": "",                # filtro extra para la imagen del conductor (p. ej. eq/unsharp)
     "afx": "",                # filtro extra de audio antes de loudnorm (p. ej. acompressor)
+    "diseno": "ac",           # ac: diseño Micrófono con 6 formatos (formatos.py) | clasico: franja roja
+    "sub_ml": 60, "sub_mr": 60,
 }
 
 
@@ -352,6 +355,7 @@ def build_ass(path, cues, start, end, fixes, style, rx=None, marcar=None):
     """marcar: palabras (texto literal) que van siempre en title_color (p. ej. la cifra imprecisa)."""
     mrx = re.compile("|".join(re.escape(m) for m in marcar), re.I) if marcar else None
     size = style["sub_size"]; margin_v = H - style["sub_center_y"] - size // 2
+    caja = "&H300F0B0B" if style.get("diseno") == "ac" else "&H40101010"
     hdr = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: {W}
@@ -360,7 +364,7 @@ WrapStyle: 0
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Sub,Inter ExtraBold,{size},&H00FFFFFF,&H00FFFFFF,&H40101010,&H40101010,-1,0,0,0,100,100,0,0,3,20,0,2,60,60,{margin_v},1
+Style: Sub,Inter ExtraBold,{size},&H00FFFFFF,&H00FFFFFF,{caja},{caja},-1,0,0,0,100,100,0,0,3,20,0,2,{style.get("sub_ml", 60)},{style.get("sub_mr", 60)},{margin_v},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -498,10 +502,21 @@ def render_reel(job, reel, base_dir, style, shots_only=False, out_override=None)
                 cta=censor_text(reel.get("cta", job.get("cta")), rx),
                 charts=[censor_chart(c, rx) for c in reel.get("charts", [])])
     # gráficos
-    title_png(os.path.join(tmp, "title.png"), reel["title"], style)
+    ac = style.get("diseno") == "ac"
+    fmt = reel.get("_formato") or (formatos.elegir(reel) if ac else None)
+    if ac:
+        ctx = {"fecha": formatos.fecha_de_carpeta(base_dir), "cita": formatos.cita_de(reel),
+               "rotulo": style.get("rotulo", formatos.marca_cfg().get("rotulo", ""))}
+        formatos.capa_titulo(os.path.join(tmp, "title.png"), reel, fmt, ctx)
+        print(f"[reel {rid}] formato: {fmt}")
+    else:
+        title_png(os.path.join(tmp, "title.png"), reel["title"], style)
     overlays = [(os.path.join(tmp, "title.png"), 0.0, dur)]
     if reel.get("headline"):
-        headline_png(os.path.join(tmp, "headline.png"), reel["headline"], style)
+        if ac:
+            formatos.capa_headline(os.path.join(tmp, "headline.png"), reel["headline"], fmt)
+        else:
+            headline_png(os.path.join(tmp, "headline.png"), reel["headline"], style)
         overlays.append((os.path.join(tmp, "headline.png"), 0.0, float(style.get("headline_dur", 3.0))))
     charts = list(reel.get("charts", []))
     cta = reel.get("cta", job.get("cta"))  # pregunta final para detonar comentarios
@@ -509,12 +524,15 @@ def render_reel(job, reel, base_dir, style, shots_only=False, out_override=None)
         import textwrap
         cd = float(style.get("cta_dur", 4.5))
         charts.append({"at": max(0, dur - cd), "dur": cd + 1, "title": style.get("cta_title", "¿TÚ QUÉ OPINAS?"),
-                       "text": textwrap.wrap(cta, 30) + [style.get("cta_footer", "Déjalo en los comentarios")]})
+                       "text": textwrap.wrap(cta, 30) + [style.get("cta_footer", "Déjalo en los comentarios")],
+                       "_cta": True})
     overlays += [tuple(o) for o in reel.get("overlays_extra", [])]  # p. ej. la marca del perfil verificación
     if style.get("solo_imagen"):  # versión limpia (para editar a mano): sin textos ni subtítulos
         overlays, charts = [], []
     for ci, ch in enumerate(charts):
-        for png, delay in chart_pngs(os.path.join(tmp, f"chart{ci}"), ch, style):
+        pngs = formatos.ficha_pngs(os.path.join(tmp, f"chart{ci}"), ch, fmt, cta=ch.get("_cta", False)) if ac \
+            else chart_pngs(os.path.join(tmp, f"chart{ci}"), ch, style)
+        for png, delay in pngs:
             overlays.append((png, ch["at"] + delay, ch["dur"] - delay))
     ass = os.path.join(tmp, "subs.ass")
     build_ass(ass, cues, start, end, {**job.get("fixes", {}), **reel.get("fixes", {})}, style, rx,
@@ -611,10 +629,17 @@ def main(argv=None):
         return
     if a.voz:
         raise SystemExit("--voz solo aplica a jobs con perfil: verificacion")
+    fmts = formatos.asignar(job["reels"]) if style.get("diseno") == "ac" else {}
     for reel in job["reels"]:
         if a.only and str(reel["id"]) not in a.only:
             continue
-        render_reel(job, reel, base, {**style, **reel.get("style", {})}, shots_only=a.shots)
+        st = dict(style)
+        if fmts:
+            f = fmts[str(reel["id"])]
+            reel = dict(reel, _formato=f)
+            st.update(formatos.LAYOUT[f])
+            st.update({"accent": formatos.CORAL, "title_color": formatos.AMARILLO})
+        render_reel(job, reel, base, {**st, **reel.get("style", {})}, shots_only=a.shots)
 
 
 if __name__ == "__main__":

@@ -71,6 +71,23 @@ reels: [...]
 
 Ejemplo completo: `ejemplos/job_mananera.yaml`.
 
+### Diseño de los reels: 6 formatos
+
+`render.py` dibuja los gráficos con `formatos.py` (`style.diseno: ac`, el valor por defecto): paleta tinta `#0B0F17`, papel `#F3EEE3`, coral `#FF4B2B` (cifras y palabra resaltada) y amarillo `#FFD60A` (ondas, filos y etiquetas); Anton para títulos, Archivo Black en itálica para el headline e Inter para subtítulos y fichas. Hay seis formatos y cada reel recibe uno según lo que se dice:
+
+| Formato | Cómo se ve | Cuándo lo elige |
+|---|---|---|
+| `bandas` | banda ondulada arriba con el título y otra abajo | cifra protagonista (%, $, millones, récord) |
+| `marco` | la toma dentro de un marco papel, fecha en vertical | Corte, Congreso, leyes, reformas; citas |
+| `diagonal` | banda amarilla inclinada arriba, headline inclinado abajo | preguntas; cifras |
+| `pie` | foto arriba, titular en itálica sobre papel ondulado abajo | personas, derechos, libertad, salud |
+| `vertical` | columna de tinta a la izquierda con el título girado | fechas, plazos, calendarios |
+| `banda_baja` | banda de tinta abajo con el título y la cita en vertical | una cita entre comillas en el headline o el título |
+
+La elección mira el título y el headline (y, en segundo plano, `yt_title`, `yt_summary` y las fichas), no repite el mismo formato dos veces seguidas y reparte entre los seis. Para fijarlo a mano: `formato: diagonal` en el reel. Para volver al diseño anterior (franja roja): `style: {diseno: clasico}`. Cada formato acomoda la cara, las fichas y los subtítulos para que no se encimen con sus gráficos. La cita vertical de `banda_baja` solo sale de texto entre comillas del headline o del título, nunca del `yt_title`.
+
+Logo y rótulo de tu canal: `plantillas/marca/` (ver `plantillas/marca/LEEME.md`; no se suben al repositorio).
+
 ### Desde un video de YouTube (prompt para Claude)
 
 reelkit no descarga videos: este prompt le pide a Claude que lo baje con `yt-dlp` y siga el skill. Cambia lo que está entre `< >`:
